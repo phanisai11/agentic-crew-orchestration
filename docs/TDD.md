@@ -1,0 +1,90 @@
+# TDD — Agentic Crew Orchestration
+
+## 1. Test Strategy
+
+- **Unit**: agent contract, guardrail check semantics, gate behavior
+- **Integration**: full 4-agent pipeline, context propagation, HITL pause/resume
+- **Adversarial**: injected malicious planner output → guardrail block
+- No mocks — deterministic reasoners; tests exercise the real orchestration
+
+## 2. Test Cases
+
+### Pipeline
+
+| ID | Scenario | Expected |
+|---|---|---|
+| TC-1 | `crew.run(full pipeline, auto_approve=True)` | status=completed; context has all 4 agents |
+| TC-2 | same, `auto_approve=False` | status=awaiting_approval at `planner`; investigator output preserved |
+| TC-3 | gate with `approval_fn=lambda d: True` | run completes without auto_approve |
+
+### Guardrails
+
+| ID | Scenario | Expected |
+|---|---|---|
+| TC-4 | planner returns step `{action:"delete", requires_approval:false}` | status=blocked; guardrail name `no-destructive-without-approval` |
+| TC-5 | agent returns `steps:[]` under warn guardrail | status=completed; `warnings` populated |
+
+### Agent logic
+
+| ID | Scenario | Expected |
+|---|---|---|
+| TC-6 | investigator on 2-service incident | primary_suspect == service with max error_rate |
+| TC-7 | comms_writer input | status_page contains suspect service or severity from planner |
+
+## 3. Input → Output Examples
+
+### Input — `examples/incident.json`
+
+```json
+{
+  "incident_id": "INC-2041",
+  "title": "Checkout success rate dropped to 12%",
+  "severity": "SEV-1",
+  "services": ["api-gateway", "checkout-api", "payment-service", "auth-service"],
+  "symptoms": "error_rate > 50% on checkout; p99 latency 4-5s"
+}
+```
+
+### Output A — without approval (`crew run incident.json`)
+
+```
+# Crew Run — AWAITING_APPROVAL
+⏸ Awaiting approval before agent: planner
+
+## Investigation
+- api-gateway: err=0.55, p99=3800ms, suspect=high
+  - `circuit breaker OPEN` ...
+**Primary suspect:** checkout-api
+```
+
+### Output B — with `--auto-approve`
+
+```
+# Crew Run — COMPLETED
+## Investigation ... primary suspect: checkout-api
+## Response Plan
+- rollback → checkout-api (risk: low) 🔒 approval
+- mitigate → checkout-api ...
+- monitor → all ...
+## Review — APPROVED
+## Draft Communications — status page/email/slack drafts
+```
+
+Full JSON available via `--format json` (includes every agent's structured output).
+
+## 4. Coverage Targets
+
+| Module | Target |
+|---|---|
+| agent.py | 100% — contract trivial |
+| crew.py | all statuses: completed/awaiting_approval/blocked; warn path |
+| agents_demo.py | each agent's reason covered via pipeline tests |
+| cli.py | smoke via manual run |
+
+## 5. Execution
+
+```bash
+PYTHONPATH=src pytest tests/ -v
+PYTHONPATH=src python3 -m crew run examples/incident.json            # pauses at planner
+PYTHONPATH=src python3 -m crew run examples/incident.json --auto-approve
+```

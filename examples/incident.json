@@ -1,0 +1,8 @@
+{
+  "incident_id": "INC-2041",
+  "title": "Checkout success rate dropped to 12%",
+  "severity": "SEV-1",
+  "services": ["api-gateway", "checkout-api", "payment-service", "auth-service"],
+  "symptoms": "error_rate > 50% on checkout; p99 latency 4-5s; users report failed payments",
+  "detected_at": "2026-11-29T14:02:00Z"
+}
