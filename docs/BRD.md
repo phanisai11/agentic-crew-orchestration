@@ -14,6 +14,8 @@ Multi-agent systems promise to encode this workflow as cooperating specialists. 
 | BO-2 | Prove safety engineering for agents | Guardrails block destructive plans; HITL gate pauses before plan execution |
 | BO-3 | Show the LLM seam | `reason()` is a pluggable function — deterministic demo, LLM-swappable |
 | BO-4 | Explainable output | Markdown report shows investigation → plan → review → comms |
+| BO-5 | Production orchestration patterns | Conditional steps, retries, persistent memory, pause/resume HITL, audit trace |
+| BO-6 | Multi-domain crews | Incident-response AND PR-review crews share the same framework |
 
 ## 3. Stakeholders
 
@@ -29,29 +31,36 @@ Multi-agent systems promise to encode this workflow as cooperating specialists. 
 **In scope:**
 - Agent/Task/Crew primitives (roles, goals, tools, reason seam)
 - Sequential pipeline with shared context accumulation
+- Conditional steps (`when`) and agent retries
+- Persistent crew memory across runs (JSON-backed)
 - Tool layer (metrics, logs, runbooks, comms drafting — deterministic stand-ins)
 - Guardrail system (block/warn hooks on agent output)
-- Human-in-the-loop approval gates
+- Human-in-the-loop approval gates with pause/resume
+- Audit trace: every agent event timestamped and exportable
 - Incident-response demo crew: investigator → planner → reviewer → comms_writer
+- PR-review demo crew: diff_analyst → conditional security_reviewer → test_engineer → merge_advisor
 - CLI + JSON/Markdown output
 
 **Out of scope:**
 - Real LLM integration (the `reason()` seam documents the swap)
 - Parallel agent execution / negotiation protocols
-- Vector memory / long-term learning
+- Vector memory / embeddings (JSON key-value memory only)
 - Production observability integrations
 
 ## 5. Success Criteria
 
-1. `crew run incident.json` without `--auto-approve` → `awaiting_approval` at planner (HITL works).
+1. `crew run incident.json` without `--auto-approve` → `awaiting_approval` at planner; `--resume` completes it (HITL pause/resume works).
 2. With `--auto-approve` → completed run: investigation correlates worst service, plan has rollback+monitor, reviewer approves, comms drafted.
 3. Injecting a destructive action into planner output → guardrail blocks with named reason.
-4. All 7 tests pass.
+4. `crew pr examples/pr.json` → sensitive diff gets security review + `REQUEST_CHANGES`; clean diff skips security step and `APPROVE`s.
+5. Memory persists decisions across runs (`--memory` file).
+6. All 20 tests pass.
 
 ## 6. Risks
 
 | Risk | Mitigation |
 |---|---|
 | Demo agents are deterministic, not "AI" | Explicitly documented as the LLM seam; architecture is the deliverable |
+| Conditional/retry logic adds complexity | Covered by unit tests for skip, retry-exhaust, and failure paths |
 | Guardrails are prompt-level | Documented; production needs output validation + policy engine |
 | Single incident domain | Crew is domain-pluggable; agents/tasks are data |
