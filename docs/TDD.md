@@ -31,6 +31,17 @@
 | TC-6 | investigator on 2-service incident | primary_suspect == service with max error_rate |
 | TC-7 | comms_writer input | status_page contains suspect service or severity from planner |
 
+### HITL resume & trace
+
+| ID | Scenario | Expected |
+|---|---|---|
+| TC-8 | `crew.resume(paused, pipeline, auto_approve=True)` | status=completed; all 4 agents in context; paused gate bypassed once |
+| TC-9 | `crew.resume()` on a completed run | ValueError — cannot resume non-paused status |
+| TC-10 | two gated agents, resume without auto_approve | pauses again at second gate; resume again → completed |
+| TC-11 | `crew.run()` result | `trace` list has start/done events per agent with ISO timestamps |
+| TC-12 | TaskResult | `duration_ms` populated (≥0) |
+| TC-13 | CLI `--resume paused.json` (JSON round-trip) | resumes and completes; exit 0 |
+
 ## 3. Input → Output Examples
 
 ### Input — `examples/incident.json`
@@ -87,4 +98,7 @@ Full JSON available via `--format json` (includes every agent's structured outpu
 PYTHONPATH=src pytest tests/ -v
 PYTHONPATH=src python3 -m crew run examples/incident.json            # pauses at planner
 PYTHONPATH=src python3 -m crew run examples/incident.json --auto-approve
+# HITL round-trip:
+PYTHONPATH=src python3 -m crew run examples/incident.json --format json > paused.json   # exit 1
+PYTHONPATH=src python3 -m crew run examples/incident.json --resume paused.json --auto-approve --trace trace.jsonl
 ```

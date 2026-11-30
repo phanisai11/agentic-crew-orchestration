@@ -25,6 +25,7 @@ class TaskResult:
     agent: str
     output: dict
     tool_calls: list[dict] = field(default_factory=list)
+    duration_ms: float = 0.0
 
 
 @dataclass

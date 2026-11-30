@@ -23,7 +23,7 @@ incident.json ──► Crew.run(pipeline)
 | Module | Responsibility |
 |---|---|
 | `agent.py` | `Agent` (name/role/goal/tools/reason), `Tool`, `TaskResult` |
-| `crew.py` | `Crew.run()` pipeline, `Guardrail`, `ApprovalGate`, status machine (completed/awaiting_approval/blocked) |
+| `crew.py` | `Crew.run()`/`resume()` pipeline, `Guardrail`, `ApprovalGate`, status machine (completed/awaiting_approval/blocked), run trace |
 | `tools.py` | Deterministic tool stand-ins: `metric_query`, `log_search`, `runbook_lookup`, `draft_message` over a simulated telemetry store |
 | `agents_demo.py` | The 4-agent incident crew + 2 guardrails + plan-approval gate |
 | `cli.py` | `python -m crew run <incident.json> [--auto-approve] [--format md|json]` |

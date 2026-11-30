@@ -56,6 +56,13 @@ def _markdown(result: dict) -> str:
                   f"**Status page:** {comms['status_page']}", "",
                   f"**Email:**\n```\n{comms['stakeholder_email']}\n```", "",
                   f"**Slack:** {comms['slack_update']}", ""]
+    trace = result.get("trace") or []
+    if trace:
+        lines += ["## Run Trace", "",
+                  "| Agent | Event | At |", "|---|---|---|"]
+        for t in trace:
+            lines.append(f"| {t['agent']} | {t['event']} | {t['at']} |")
+        lines.append("")
     return "\n".join(lines)
 
 
@@ -67,6 +74,10 @@ def main(argv=None) -> int:
     r.add_argument("incident", type=Path)
     r.add_argument("--auto-approve", action="store_true",
                    help="auto-approve HITL gates (demo mode)")
+    r.add_argument("--resume", type=Path, default=None,
+                   help="resume a paused run from a prior --format json output")
+    r.add_argument("--trace", type=Path, default=None,
+                   help="write the run trace as JSONL")
     r.add_argument("--format", choices=["md", "json"], default="md")
     args = p.parse_args(argv)
 
@@ -74,7 +85,17 @@ def main(argv=None) -> int:
     crew = build_crew()
     pipeline = [(name, {**incident, **task})
                 for name, task in PIPELINE]
-    result = crew.run(pipeline, auto_approve=args.auto_approve)
+
+    if args.resume:
+        prior = json.loads(args.resume.read_text())
+        result = crew.resume(prior, pipeline, auto_approve=args.auto_approve)
+    else:
+        result = crew.run(pipeline, auto_approve=args.auto_approve)
+
+    if args.trace:
+        with args.trace.open("w") as fh:
+            for t in result.get("trace", []):
+                fh.write(json.dumps(t) + "\n")
 
     if args.format == "json":
         print(json.dumps(result, indent=2, default=str))

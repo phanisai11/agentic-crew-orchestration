@@ -51,12 +51,23 @@ PYTHONPATH=src python3 -m crew run examples/incident.json --auto-approve
 │   ├── tools.py        deterministic tool stand-ins (metrics/logs/runbooks/comms)
 │   ├── agents_demo.py  the 4-agent incident crew
 │   └── cli.py
-├── tests/test_crew.py  (7 tests)
+├── tests/test_crew.py  (12 tests)
 └── examples/incident.json
+```
+
+## HITL pause/resume
+
+```bash
+# pauses before planner (HITL gate) → exit 1, status awaiting_approval
+PYTHONPATH=src python -m crew run examples/incident.json --format json > paused.json
+# approve + continue — picks up exactly where it stopped
+PYTHONPATH=src python -m crew run examples/incident.json --resume paused.json --auto-approve
+# or emit an audit trace of every agent event
+PYTHONPATH=src python -m crew run examples/incident.json --auto-approve --trace trace.jsonl
 ```
 
 ## Tests
 
 ```bash
-PYTHONPATH=src pytest tests/ -v    # 7 tests
+PYTHONPATH=src pytest tests/ -v    # 12 tests
 ```

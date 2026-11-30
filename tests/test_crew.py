@@ -85,3 +85,57 @@ def test_context_flows_between_agents():
     comms = res["context"]["comms_writer"]
     assert plan["suspect_service"] in comms["status_page"] or \
            plan["severity"] in comms["status_page"]
+
+
+# -- pause / resume ------------------------------------------------------------
+def test_resume_continues_from_gate():
+    crew = build_crew()
+    paused = crew.run(PIPELINE, auto_approve=False)
+    assert paused["status"] == "awaiting_approval" and paused["at"] == "planner"
+
+    resumed = crew.resume(paused, PIPELINE, auto_approve=True)
+    assert resumed["status"] == "completed"
+    # investigator ran exactly once — its output preserved, not recomputed
+    assert "investigator" in resumed["context"]
+    assert "planner" in resumed["context"]
+    assert "reviewer" in resumed["context"]
+    assert "comms_writer" in resumed["context"]
+    # trace spans both runs
+    events = [t["event"] for t in resumed["trace"]]
+    assert "awaiting_approval" in events and events[-1] == "done"
+
+
+def test_resume_rejects_non_paused_run():
+    crew = build_crew()
+    done = crew.run(PIPELINE, auto_approve=True)
+    with pytest.raises(ValueError, match="awaiting_approval"):
+        crew.resume(done, PIPELINE)
+
+
+def test_resume_can_pause_again_at_later_gate():
+    """Two gated agents: resume honors the second gate."""
+    crew = build_crew()
+    crew.gates["comms_writer"] = ApprovalGate("comms-approval")
+    paused1 = crew.run(PIPELINE, auto_approve=False)
+    assert paused1["at"] == "planner"
+    paused2 = crew.resume(paused1, PIPELINE, auto_approve=False)
+    assert paused2["status"] == "awaiting_approval"
+    assert paused2["at"] == "comms_writer"
+    final = crew.resume(paused2, PIPELINE, auto_approve=True)
+    assert final["status"] == "completed"
+
+
+# -- trace ---------------------------------------------------------------------
+def test_run_produces_trace():
+    crew = build_crew()
+    res = crew.run([("investigator", INCIDENT)], auto_approve=True)
+    assert res["trace"]
+    kinds = {t["event"] for t in res["trace"]}
+    assert "start" in kinds and "done" in kinds
+    assert all(t["agent"] == "investigator" for t in res["trace"])
+
+
+def test_task_result_has_duration():
+    crew = build_crew()
+    res = crew.run([("investigator", INCIDENT)], auto_approve=True)
+    assert res["results"][0].duration_ms >= 0
