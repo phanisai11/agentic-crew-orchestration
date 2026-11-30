@@ -26,6 +26,8 @@ class TaskResult:
     output: dict
     tool_calls: list[dict] = field(default_factory=list)
     duration_ms: float = 0.0
+    error: Optional[str] = None
+    attempts: int = 1
 
 
 @dataclass

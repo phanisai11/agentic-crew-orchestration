@@ -41,6 +41,12 @@
 | TC-11 | `crew.run()` result | `trace` list has start/done events per agent with ISO timestamps |
 | TC-12 | TaskResult | `duration_ms` populated (≥0) |
 | TC-13 | CLI `--resume paused.json` (JSON round-trip) | resumes and completes; exit 0 |
+| TC-14 | step with `when=lambda c: False` | agent skipped; trace has "skipped" event |
+| TC-15 | agent raises, `retries: 3`, succeeds on 3rd | completed; attempts=3, error=None |
+| TC-16 | agent always raises, `retries: 1` | status=failed; attempts=2 |
+| TC-17 | `memory_path` set, two runs | memory JSON persists counter across runs |
+| TC-18 | PR crew on sensitive diff | security BLOCK → merge_advisor REQUEST_CHANGES |
+| TC-19 | PR crew on clean diff | security step skipped → APPROVE |
 
 ## 3. Input → Output Examples
 

@@ -47,12 +47,16 @@ PYTHONPATH=src python3 -m crew run examples/incident.json --auto-approve
 ├── docs/  BRD.md · PRD.md · TDD.md
 ├── src/crew/
 │   ├── agent.py        Agent/Tool/TaskResult primitives
-│   ├── crew.py         orchestrator + Guardrail + ApprovalGate
+│   ├── crew.py         orchestrator: run/resume, Guardrail, ApprovalGate,
+│   │                   conditional `when` steps, retries, memory, trace
+│   ├── memory.py       persistent CrewMemory (JSON-backed)
+│   ├── agents_pr.py    second crew: PR-review pipeline
 │   ├── tools.py        deterministic tool stand-ins (metrics/logs/runbooks/comms)
 │   ├── agents_demo.py  the 4-agent incident crew
 │   └── cli.py
-├── tests/test_crew.py  (12 tests)
-└── examples/incident.json
+├── tests/test_crew.py  (20 tests)
+├── examples/incident.json
+└── examples/pr.json           # PR-review crew fixture
 ```
 
 ## HITL pause/resume
@@ -64,10 +68,25 @@ PYTHONPATH=src python -m crew run examples/incident.json --format json > paused.
 PYTHONPATH=src python -m crew run examples/incident.json --resume paused.json --auto-approve
 # or emit an audit trace of every agent event
 PYTHONPATH=src python -m crew run examples/incident.json --auto-approve --trace trace.jsonl
+
+# second crew: PR review — conditional steps + persistent memory
+PYTHONPATH=src python -m crew pr examples/pr.json --memory crew-memory.json
 ```
 
 ## Tests
 
 ```bash
-PYTHONPATH=src pytest tests/ -v    # 12 tests
+PYTHONPATH=src pytest tests/ -v    # 20 tests
 ```
+
+## Pipeline step options
+
+Steps are `(agent, input)` or `(agent, input, opts)`:
+
+| Opt | Effect |
+|---|---|
+| `when(ctx) -> bool` | skip the step when False — conditional branching (PR crew skips security review on non-sensitive diffs) |
+| `retries: n` | re-run `agent.run()` on exception; run fails only after exhaustion (`status="failed"`) |
+
+Statuses: `completed` · `awaiting_approval` (resumable) · `blocked` (guardrail) · `failed` (agent error).
+Every run emits a `trace` — `start`/`done`/`skipped`/`awaiting_approval`/`blocked`/`failed`/`retry` events with timestamps, exportable via `--trace`.

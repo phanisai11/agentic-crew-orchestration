@@ -82,7 +82,7 @@ def reviewer_reason(task: dict, ctx: dict) -> dict:
                      else "; ".join(issues)}
 
 
-def build_crew() -> "Crew":
+def build_crew(memory_path=None) -> "Crew":
     from .crew import Crew
     agents = {
         "investigator": Agent(
@@ -127,4 +127,5 @@ def build_crew() -> "Crew":
     from .crew import ApprovalGate
     return Crew(name="incident-response", agents=agents,
                 guardrails=guardrails,
-                gates={"planner": ApprovalGate("plan-approval")})
+                gates={"planner": ApprovalGate("plan-approval")},
+                memory_path=memory_path)

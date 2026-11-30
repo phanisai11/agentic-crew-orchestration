@@ -139,3 +139,111 @@ def test_task_result_has_duration():
     crew = build_crew()
     res = crew.run([("investigator", INCIDENT)], auto_approve=True)
     assert res["results"][0].duration_ms >= 0
+
+
+# -- conditional steps / retries / failure --------------------------------------
+def test_when_condition_skips_step():
+    crew = Crew(name="t", agents={
+        "a": Agent(name="a", role="r", goal="g",
+                   reason=lambda t, c: {"ran": True}),
+        "b": Agent(name="b", role="r", goal="g",
+                   reason=lambda t, c: {"ran": True})})
+    res = crew.run([("a", {}),
+                    ("b", {}, {"when": lambda ctx: False})],
+                   auto_approve=True)
+    assert res["status"] == "completed"
+    assert "b" not in res["context"]
+    assert any(t["event"] == "skipped" for t in res["trace"])
+
+
+def test_agent_exception_fails_run():
+    def boom(t, c):
+        raise RuntimeError("agent exploded")
+    crew = Crew(name="t", agents={
+        "a": Agent(name="a", role="r", goal="g", reason=boom)})
+    res = crew.run([("a", {})], auto_approve=True)
+    assert res["status"] == "failed"
+    assert res["state"]["failed"]["agent"] == "a"
+    assert "RuntimeError" in res["state"]["failed"]["error"]
+
+
+def test_retries_then_succeeds():
+    calls = {"n": 0}
+    def flaky(t, c):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise ValueError("transient")
+        return {"ok": True}
+    crew = Crew(name="t", agents={
+        "a": Agent(name="a", role="r", goal="g", reason=flaky)})
+    res = crew.run([("a", {}, {"retries": 3})], auto_approve=True)
+    assert res["status"] == "completed"
+    assert res["results"][0].attempts == 3
+    assert res["results"][0].error is None
+
+
+def test_retries_exhausted_fails():
+    def always_bad(t, c):
+        raise ValueError("nope")
+    crew = Crew(name="t", agents={
+        "a": Agent(name="a", role="r", goal="g", reason=always_bad)})
+    res = crew.run([("a", {}, {"retries": 1})], auto_approve=True)
+    assert res["status"] == "failed"
+    assert res["results"][0].attempts == 2
+
+
+# -- persistent memory ------------------------------------------------------------
+def test_memory_persists_across_runs(tmp_path):
+    mem = tmp_path / "mem.json"
+    crew = Crew(name="t", memory_path=mem, agents={
+        "a": Agent(name="a", role="r", goal="g",
+                   reason=lambda t, c: c["memory"].update(
+                       {"seen": c["memory"].get("seen", 0) + 1}) or
+                   {"count": c["memory"]["seen"]})})
+    crew.run([("a", {})], auto_approve=True)
+    crew.run([("a", {})], auto_approve=True)
+    assert mem.exists()
+    assert json.loads(mem.read_text())["seen"] == 2
+
+
+# -- PR-review crew ---------------------------------------------------------------
+from crew.agents_pr import build_pr_crew
+
+PR = json.loads((Path(__file__).parent.parent / "examples" / "pr.json")
+                .read_text())
+
+
+def test_pr_crew_blocks_critical_diff():
+    crew = build_pr_crew()
+    res = crew.run([("diff_analyst", PR),
+                    ("security_reviewer", PR,
+                     {"when": lambda c: bool(
+                         c.get("diff_analyst", {}).get("sensitive_paths"))}),
+                    ("test_engineer", PR),
+                    ("merge_advisor", PR)], auto_approve=True)
+    assert res["status"] == "completed"
+    assert res["context"]["security_reviewer"]["verdict"] == "BLOCK"
+    assert res["context"]["merge_advisor"]["verdict"] == "REQUEST_CHANGES"
+
+
+def test_pr_crew_skips_security_on_clean_diff():
+    clean = dict(PR, files=["README.md", "docs/guide.md"], diff="+typo fix\n")
+    crew = build_pr_crew()
+    res = crew.run([("diff_analyst", clean),
+                    ("security_reviewer", clean,
+                     {"when": lambda c: bool(
+                         c.get("diff_analyst", {}).get("sensitive_paths"))}),
+                    ("test_engineer", clean),
+                    ("merge_advisor", clean)], auto_approve=True)
+    assert res["status"] == "completed"
+    assert "security_reviewer" not in res["context"]
+    assert res["context"]["merge_advisor"]["verdict"] == "APPROVE"
+
+
+def test_pr_memory_records_decisions(tmp_path):
+    mem = tmp_path / "pr-mem.json"
+    crew = build_pr_crew(memory_path=mem)
+    crew.run([("diff_analyst", PR), ("merge_advisor", PR)],
+             auto_approve=True)
+    data = json.loads(mem.read_text())
+    assert data["pr_decisions"]["dev-patel"][0]["pr"] == "PR-312"

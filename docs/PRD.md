@@ -23,7 +23,9 @@ incident.json ──► Crew.run(pipeline)
 | Module | Responsibility |
 |---|---|
 | `agent.py` | `Agent` (name/role/goal/tools/reason), `Tool`, `TaskResult` |
-| `crew.py` | `Crew.run()`/`resume()` pipeline, `Guardrail`, `ApprovalGate`, status machine (completed/awaiting_approval/blocked), run trace |
+| `crew.py` | `Crew.run()`/`resume()` pipeline, `Guardrail`, `ApprovalGate`, step opts (`when`, `retries`), status machine (completed/awaiting_approval/blocked/failed/skipped), run trace |
+| `memory.py` | `CrewMemory` — JSON-backed persistent memory shared across runs via `context["memory"]` |
+| `agents_pr.py` | Second demo crew: PR-review pipeline (diff_analyst → conditional security_reviewer → test_engineer → merge_advisor) |
 | `tools.py` | Deterministic tool stand-ins: `metric_query`, `log_search`, `runbook_lookup`, `draft_message` over a simulated telemetry store |
 | `agents_demo.py` | The 4-agent incident crew + 2 guardrails + plan-approval gate |
 | `cli.py` | `python -m crew run <incident.json> [--auto-approve] [--format md|json]` |
